@@ -219,15 +219,17 @@ export function createGrpcClients(options: GrpcClientOptions): GrpcClients {
     channelOptions
   );
 
-  // --- Client factory with middleware ---
-  //
-  // Middleware is added outermost-first: the first .use() call runs first
-  // in the call chain. Desired execution order:
-  //   idempotency → retry → timeout → auth → trailingMetadataCapture → RPC
-  let factory = createClientFactory();
+  // nice-grpc runs the middleware added last first, so add them inside out. The
+  // call order is idempotency → retry → timeout → auth → trailing metadata → RPC:
+  // retry needs the captured trailers, and every attempt shares one key.
+  let factory = createClientFactory().use(trailingMetadataCaptureMiddleware());
 
-  if (options.autoIdempotency) {
-    factory = factory.use(idempotencyMiddleware());
+  if (options.token) {
+    factory = factory.use(authMiddleware(options.token));
+  }
+
+  if (options.timeout) {
+    factory = factory.use(timeoutMiddleware(options.timeout));
   }
 
   if (options.retry) {
@@ -235,17 +237,9 @@ export function createGrpcClients(options: GrpcClientOptions): GrpcClients {
     factory = factory.use(retryMiddleware(retryOpts));
   }
 
-  if (options.timeout) {
-    factory = factory.use(timeoutMiddleware(options.timeout));
+  if (options.autoIdempotency) {
+    factory = factory.use(idempotencyMiddleware());
   }
-
-  if (options.token) {
-    factory = factory.use(authMiddleware(options.token));
-  }
-
-  // Always capture trailing metadata — nice-grpc strips it from errors,
-  // but our error handler and retry middleware depend on it.
-  factory = factory.use(trailingMetadataCaptureMiddleware());
 
   // --- Create clients ---
   // ts-proto definitions are natively compatible with nice-grpc, no casts needed.
