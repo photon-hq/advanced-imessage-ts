@@ -553,8 +553,11 @@ across attempts, so retries dedupe server-side. `autoIdempotency` adds the
 key only to mutating calls.
 
 For dedupe across *client* restarts, pass `clientMessageId` in a send's
-options — the server rejects a repeated `clientMessageId` with a
-`duplicateMessage` error, which means the original send succeeded.
+options. The server remembers it for one hour per line and rejects a repeat with
+a `duplicateMessage` error. That error means the original send went out, or that
+its outcome could not be confirmed, so it does not prove delivery. Check the
+chat's recent messages before sending again with a new id. If the original send
+definitely failed, its id is released and the retry sends normally.
 
 ## Development
 
