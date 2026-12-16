@@ -550,7 +550,8 @@ const im = createHttpClient({
 explicitly marked retryable, with exponential backoff and jitter; the
 idempotency key (when enabled) is generated once per logical call and reused
 across attempts, so retries dedupe server-side. `autoIdempotency` adds the
-key only to mutating calls.
+key only to mutating calls; the server uses it only when the call has no
+`clientMessageId`.
 
 For dedupe across *client* restarts, pass `clientMessageId` in a send's
 options — the server rejects a repeated `clientMessageId` with a

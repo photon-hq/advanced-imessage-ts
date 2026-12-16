@@ -219,6 +219,9 @@ export function createGrpcClients(options: GrpcClientOptions): GrpcClients {
     channelOptions
   );
 
+  // nice-grpc runs the middleware added last first, so add them inside out. The
+  // call order is idempotency → retry → timeout → auth → trailing metadata → RPC:
+  // retry needs the captured trailers, and every attempt shares one key.
   let factory = createClientFactory().use(trailingMetadataCaptureMiddleware());
 
   if (options.token) {
